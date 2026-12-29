@@ -1,49 +1,34 @@
 # collaborating-with-codex
 
-[中文] | [English](README.en.md)
+中文 · [English](README.en.md)
 
-这是一个从 [`ai-collab-playbook`](https://github.com/cnfjlhj/ai-collab-playbook) 里拆出来的独立桥接仓，聚焦一件事：
-**把当前工作流里的主执行者，接到第二个 Codex CLI 会话上，让它做原型、调试、review 或第二意见。**
+改完一段重试逻辑，最想找人帮忙看的一点是，第一次请求其实已经成功、只丢了响应，第二次会不会把同一件事做两遍？
 
-它不是“多 agent 平台”，而是一层很薄、但很实用的桥：负责把 prompt 发给另一个 Codex CLI，会话间用 `SESSION_ID` 继续，输出保持结构化 JSON。
+用 [codex_bridge.py](scripts/codex_bridge.py) 可以把这个问题交给另一个 Codex CLI 会话。它能读同一个项目，返回一段 JSON。你可以接着追问，把判断留给本地测试。
 
-## 适用场景
+## 请它看一次改动
 
-- 想让第二个 Codex CLI 会话给第二意见
-- 想把 patch review、debug、原型尝试交给另一个 Codex 先看一遍
-- 想保留多轮 session，而不是每次都从零开始
-
-## 仓库内容
-
-- [`SKILL.md`](SKILL.md)：skill 入口说明
-- [`scripts/codex_bridge.py`](scripts/codex_bridge.py)：实际桥接脚本
-- [`LICENSE`](LICENSE)：当前公开版本随附的许可证文件
-
-## 快速开始
+准备好 Python 3.8 或更新版本，确认终端里能直接运行已登录的 `codex`。在本仓库下执行，把 `--cd` 指向待审查的项目。
 
 ```bash
-python scripts/codex_bridge.py --cd "/path/to/project" --PROMPT "Analyze the authentication flow"
+python3 scripts/codex_bridge.py --cd "/path/to/project" \
+  --PROMPT "读一下 git diff。如果响应丢失后触发重试，哪些操作可能重复执行？给出文件和依据。"
 ```
 
-多轮继续：
+成功时，`agent_messages` 是回复正文，`SESSION_ID` 是下次接着聊要用的 ID。把下面的占位符换成这个值。
 
 ```bash
-python scripts/codex_bridge.py --cd "/path/to/project" --SESSION_ID "<session_id>" --PROMPT "Now propose a minimal patch"
+python3 scripts/codex_bridge.py --cd "/path/to/project" \
+  --SESSION_ID "<session-id>" \
+  --PROMPT "针对刚才最可能出错的分支，给一个能复现它的最小测试。只返回 diff。"
 ```
 
-## 使用前提
+## 接入脚本时
 
-- 你本机已经安装并可调用 `codex` CLI
-- 你理解审批、沙箱与外部模型调用仍由 Codex CLI 本身负责
-- 你接受这个桥接层依赖 Codex CLI 当前的 JSON 事件格式
+先判断 `success`，失败时读 `error`。如果命令行能正常运行，桥接脚本却拿不到 ID 或回复，检查当前版本的 `codex exec --json` 事件格式。排查时加 `--return-all-messages` 能看到解析到的事件，分享前注意检查其中的代码和路径。
 
-## 这不是它要做的事
+脚本默认请求 `read-only` 沙箱，实际权限、审批和模型调用由 Codex CLI 处理。拿到建议后，检查 diff，并在目标项目里跑测试。
 
-- 不替你做最终验证
-- 不保证跨所有 Codex CLI 版本都完全稳定
-- 不应该被包装成“默认绝对安全”的自动化平台
+[完整参数与 skill 用法](SKILL.md) · [协作笔记](https://github.com/cnfjlhj/ai-collab-playbook/blob/main/docs/phd-ai-collab.md)
 
-## 关联主仓
-
-- 主仓首页：<https://github.com/cnfjlhj/ai-collab-playbook>
-- 主文章：<https://github.com/cnfjlhj/ai-collab-playbook/blob/main/docs/phd-ai-collab.md>
+桥接脚本来自 [GuDaStudio/collaborating-with-codex](https://github.com/GuDaStudio/collaborating-with-codex/blob/8772527fcc2bf68706749b4f12014662e9ee582c/scripts/codex_bridge.py)，保留 [MIT 许可及原作者署名](LICENSE)。本仓库整理自 [ai-collab-playbook](https://github.com/cnfjlhj/ai-collab-playbook) 中的用法。
